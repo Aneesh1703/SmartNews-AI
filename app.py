@@ -200,3 +200,48 @@ elif mode == "RAG from CNN Dataset" and st.button("Use RAG-Based Answering") and
         st.error(f"RAG failed: {e}")
 else:
     st.info("Provide input and click the button to get started.")
+
+import os
+from pathlib import Path
+from langchain_core.prompts import PromptTemplate
+from langchain_core.runnables import RunnableLambda
+from langchain_core.output_parsers import StrOutputParser
+from langchain_community.document_loaders import PyMuPDFLoader, WebBaseLoader
+from langchain_community.embeddings import HuggingFaceEmbeddings
+from langchain_community.vectorstores import FAISS
+from langchain.chains import RetrievalQA
+from langdetect import detect
+import streamlit as st
+import requests
+import tempfile
+
+# Validate FAISS index files
+INDEX_DIR = Path("rag_index")
+INDEX_FILES = ["index.faiss", "index.pkl"]
+
+def validate_faiss_index() -> bool:
+    """Check if FAISS index files exist and are valid."""
+    if not INDEX_DIR.exists() or not INDEX_DIR.is_dir():
+        return False
+    for file in INDEX_FILES:
+        file_path = INDEX_DIR / file
+        if not file_path.exists() or file_path.stat().st_size == 0:
+            return False
+    return True
+
+embedding = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+
+# Initialize vectorstore with validation
+vectorstore = None
+retriever = None
+
+if validate_faiss_index():
+    try:
+        vectorstore = FAISS.load_local("rag_index", embedding, allow_dangerous_deserialization=True)
+        retriever = vectorstore.as_retriever()
+    except Exception as e:
+        st.warning(f"⚠️ FAISS index files are corrupted or invalid: {e}")
+        st.warning("Please rebuild the index by running cnn_dailymail_loader.py")
+else:
+    st.warning("⚠️ FAISS index files are missing. RAG functionality will be unavailable.")
+    st.warning("Please build the index by running cnn_dailymail_loader.py")
