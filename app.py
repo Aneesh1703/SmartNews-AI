@@ -100,7 +100,51 @@ parser = StrOutputParser()
 summary_chain = summary_template | llm | parser
 translate_chain = translate_template | llm | parser
 explanation_chain = explanation_template | llm | parser
-quiz_chain = quiz_template | llm | parser
+import json
+
+def parse_quiz_to_json(quiz_text: str) -> dict:
+    """Parse the generated quiz text into a structured JSON format."""
+    questions = []
+    current_question = None
+
+    for line in quiz_text.split('\n'):
+        line = line.strip()
+        if not line:
+            continue
+
+        if line.startswith('Q') and ':' in line:
+            if current_question:
+                questions.append(current_question)
+            current_question = {
+                "question": line.split(':', 1)[1].strip(),
+                "options": [],
+                "answer": ""
+            }
+        elif line.startswith(('A.', 'B.', 'C.', 'D.')):
+            if current_question:
+                current_question["options"].append(line[2:].strip())
+        elif line.startswith('Answer:'):
+            if current_question:
+                current_question["answer"] = line.split(':', 1)[1].strip()
+
+    if current_question:
+        questions.append(current_question)
+
+    return {"questions": questions}
+
+# Add JSON download button in the quiz generation section
+with st.spinner("Generating quiz..."):
+    quiz = quiz_chain.invoke({"text": summary})
+    st.subheader("Quiz Based on Article")
+    st.write(quiz)
+
+    # Download as text
+    st.download_button("Download Quiz (TXT)", quiz, file_name="quiz.txt")
+
+    # Download as JSON
+    quiz_json = parse_quiz_to_json(quiz)
+    json_str = json.dumps(quiz_json, indent=2)
+    st.download_button("Download Quiz (JSON)", json_str, file_name="quiz.json", mime="application/json")
 article_gen_chain = article_gen_template | llm | parser
 
 rag_chain = RetrievalQA.from_chain_type(
