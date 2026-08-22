@@ -42,6 +42,8 @@ def exception_handler_middleware(func: Callable[..., Any]) -> Callable[..., Any]
 
 @response_logging_decorator
 @exception_handler_middleware
+@response_logging_decorator
+@exception_handler_middleware
 def local_llama3(prompt: str) -> str:
     headers = {"Content-Type": "application/json"}
     payload = {
@@ -55,6 +57,8 @@ def local_llama3(prompt: str) -> str:
     except requests.exceptions.JSONDecodeError as e:
         raise ValueError(f"Invalid JSON response from LLaMA server: {response.text}") from e
 
+@response_logging_decorator
+@exception_handler_middleware
 @response_logging_decorator
 @exception_handler_middleware
 def wrap_prompt_input(x, **kwargs):
