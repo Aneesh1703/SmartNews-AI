@@ -1,5 +1,14 @@
 import json
 from typing import Any
+def export_summary_as_md(summary: str, title: str = "News Summary") -> str:
+    """Convert summary text to Markdown format."""
+    md_lines = [
+        f"# {title}",
+        "",
+        summary.strip(),
+        ""
+    ]
+    return "\n".join(md_lines)
 def export_quiz_as_txt(quiz_text: str) -> str:
     """Return quiz text as plain text format."""
     return quiz_text

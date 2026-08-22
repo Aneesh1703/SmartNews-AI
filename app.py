@@ -22,6 +22,11 @@ import streamlit as st
 import requests
 import tempfile
 import os
+from exporter import export_quiz_as_json, export_quiz_as_txt, export_summary_as_md
+from history import SummaryHistory
+
+# Initialize summary history
+summary_history = SummaryHistory()
 
 
 embedding = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
@@ -172,7 +177,15 @@ if mode == "Summarize My Input" and st.button("Generate Summary, Explanation & Q
             summary = summary_chain.invoke({"text": news_article})
             st.subheader("Summary")
             st.write(summary)
-
+            # Log summary to history
+            summary_history.add_summary(summary, source=source, language=language.strip())
+            # Download Markdown button
+            st.download_button(
+                "Download Markdown",
+                export_summary_as_md(summary, title="News Summary"),
+                file_name="summary.md",
+                mime="text/markdown"
+            )
         if language.strip():
             with st.spinner(f"Translating summary to {language}..."):
                 translated = translate_chain.invoke({"text": summary, "language": language})
