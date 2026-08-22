@@ -200,3 +200,93 @@ elif mode == "RAG from CNN Dataset" and st.button("Use RAG-Based Answering") and
         st.error(f"RAG failed: {e}")
 else:
     st.info("Provide input and click the button to get started.")
+
+def format_quiz_json(quiz_text: str) -> dict:
+    """Parse quiz text into a structured JSON format."""
+    import json
+    import re
+
+    questions = []
+    lines = quiz_text.strip().split('\n')
+    current_question = None
+    current_options = []
+    current_answer = None
+
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+
+        # Match question pattern (Q1:, Q2:, etc.)
+        q_match = re.match(r'^Q(\d+)[:.]\s*(.*)', line)
+        if q_match:
+            if current_question:
+                questions.append({
+                    "question": current_question,
+                    "options": current_options,
+                    "answer": current_answer
+                })
+            current_question = q_match.group(2)
+            current_options = []
+            current_answer = None
+            continue
+
+        # Match option pattern (A., B., C., D.)
+        opt_match = re.match(r'^([A-D])[.:]\s*(.*)', line)
+        if opt_match and current_question:
+            current_options.append({
+                "label": opt_match.group(1),
+                "text": opt_match.group(2)
+            })
+            continue
+
+        # Match answer pattern (Answer: X)
+        ans_match = re.match(r'^Answer\s*[:.]\s*([A-D])', line, re.IGNORECASE)
+        if ans_match and current_question:
+            current_answer = ans_match.group(1).upper()
+            continue
+
+    # Append last question
+    if current_question:
+        questions.append({
+            "question": current_question,
+            "options": current_options,
+            "answer": current_answer
+        })
+
+    return {
+        "quiz": {
+            "questions": questions,
+            "total_questions": len(questions)
+        }
+    }
+
+with st.spinner("Generating quiz..."):
+    quiz = quiz_chain.invoke({"text": summary})
+    st.subheader("Quiz Based on Article")
+    st.write(quiz)
+
+    # Add JSON download button
+    quiz_json = format_quiz_json(quiz)
+    json_str = json.dumps(quiz_json, indent=2, ensure_ascii=False)
+    st.download_button(
+        "Download Quiz as JSON",
+        json_str,
+        file_name="quiz.json",
+        mime="application/json"
+    )
+    st.download_button("Download Quiz", quiz, file_name="quiz.txt")
+
+import json
+from langchain_core.prompts import PromptTemplate
+from langchain_core.runnables import RunnableLambda
+from langchain_core.output_parsers import StrOutputParser
+from langchain_community.document_loaders import PyMuPDFLoader, WebBaseLoader
+from langchain_community.embeddings import HuggingFaceEmbeddings
+from langchain_community.vectorstores import FAISS
+from langchain.chains import RetrievalQA
+from langdetect import detect
+import streamlit as st
+import requests
+import tempfile
+import os
