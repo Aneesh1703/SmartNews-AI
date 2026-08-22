@@ -176,8 +176,32 @@ if mode == "Summarize My Input" and st.button("Generate Summary, Explanation & Q
             quiz = quiz_chain.invoke({"text": summary})
             st.subheader("Quiz Based on Article")
             st.write(quiz)
-            st.download_button("Download Quiz", quiz, file_name="quiz.txt")
 
+            # Create JSON version of the quiz
+            import json
+            quiz_json = {
+                "quiz": quiz,
+                "summary": summary,
+                "language": language if language.strip() else "English",
+                "source_type": source,
+                "topic": topic if topic else "N/A"
+            }
+
+            col1, col2 = st.columns(2)
+            with col1:
+                st.download_button(
+                    "Download Quiz (TXT)", 
+                    quiz, 
+                    file_name="quiz.txt",
+                    mime="text/plain"
+                )
+            with col2:
+                st.download_button(
+                    "Download Quiz (JSON)", 
+                    json.dumps(quiz_json, indent=2), 
+                    file_name="quiz.json",
+                    mime="application/json"
+                )
     except Exception as e:
         st.error(f"An error occurred: {e}")
 
