@@ -10,6 +10,35 @@ import streamlit as st
 import requests
 import tempfile
 import os
+from analytics import log_execution
+
+
+@log_execution
+def generate_summary(news_article: str, language: str = "") -> dict:
+    """Generate summary, explanation, and quiz for a news article."""
+    from langdetect import detect
+
+    detected_lang = detect(news_article)
+    result = {"detected_lang": detected_lang}
+
+    with st.spinner("Summarizing article..."):
+        summary = summary_chain.invoke({"text": news_article})
+        result["summary"] = summary
+
+    if language.strip():
+        with st.spinner(f"Translating summary to {language}..."):
+            translated = translate_chain.invoke({"text": summary, "language": language})
+            result["translated"] = translated
+
+    with st.spinner("Explaining complex terms..."):
+        explanation = explanation_chain.invoke({"text": summary})
+        result["explanation"] = explanation
+
+    with st.spinner("Generating quiz..."):
+        quiz = quiz_chain.invoke({"text": summary})
+        result["quiz"] = quiz
+
+    return result
 
 
 embedding = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
