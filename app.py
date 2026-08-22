@@ -172,7 +172,36 @@ if mode == "Summarize My Input" and st.button("Generate Summary, Explanation & Q
             st.subheader("Simple Explanation")
             st.write(explanation)
 
-        with st.spinner("Generating quiz..."):
+with st.spinner("Generating quiz..."):
+    quiz = quiz_chain.invoke({"text": summary})
+    st.subheader("Quiz Based on Article")
+    st.write(quiz)
+
+    # Create JSON version of the quiz
+    quiz_json = {
+        "quiz_text": quiz,
+        "summary": summary,
+        "language": language if language.strip() else "English",
+        "source_type": source,
+        "topic": topic if topic else "N/A"
+    }
+
+    col1, col2 = st.columns(2)
+    with col1:
+        st.download_button(
+            "Download Quiz (TXT)", 
+            quiz, 
+            file_name="quiz.txt",
+            mime="text/plain"
+        )
+    with col2:
+        st.download_button(
+            "Download Quiz (JSON)", 
+            json.dumps(quiz_json, indent=2, ensure_ascii=False), 
+            file_name="quiz.json",
+            mime="application/json"
+        )
+
             quiz = quiz_chain.invoke({"text": summary})
             st.subheader("Quiz Based on Article")
             st.write(quiz)
