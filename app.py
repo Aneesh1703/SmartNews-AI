@@ -23,10 +23,23 @@ def local_llama3(prompt: str) -> str:
         "prompt": prompt,
         "stream": False
     }
-    response = requests.post("http://localhost:11434/api/generate", headers=headers, json=payload)
     try:
+        response = requests.post(
+            "http://localhost:11434/api/generate",
+            headers=headers,
+            json=payload,
+            timeout=30
+        )
+        response.raise_for_status()
         return response.json()['response']
+    except requests.exceptions.Timeout as e:
+        logging.error(f"Request to LLaMA server timed out: {e}")
+        raise ValueError("LLaMA server request timed out") from e
+    except requests.exceptions.RequestException as e:
+        logging.error(f"Request to LLaMA server failed: {e}")
+        raise ValueError(f"Failed to connect to LLaMA server: {e}") from e
     except requests.exceptions.JSONDecodeError as e:
+        logging.error(f"Invalid JSON response from LLaMA server: {response.text}")
         raise ValueError(f"Invalid JSON response from LLaMA server: {response.text}") from e
 
 def wrap_prompt_input(x, **kwargs):
@@ -200,3 +213,36 @@ elif mode == "RAG from CNN Dataset" and st.button("Use RAG-Based Answering") and
         st.error(f"RAG failed: {e}")
 else:
     st.info("Provide input and click the button to get started.")
+
+class NewsInputValidator:
+    """Validator for news article URLs and text inputs."""
+
+    @staticmethod
+    def validate_url(url: str) -> bool:
+        """Validate that a URL is well-formed and uses http/https protocol."""
+        if not url or not isinstance(url, str):
+            return False
+        try:
+            parsed = requests.utils.urlparse(url)
+            return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+        except (ValueError, AttributeError):
+            return False
+
+    @staticmethod
+    def validate_text(text: str, min_length: int = 50) -> bool:
+        """Validate that text input is non-empty and meets minimum length."""
+        if not text or not isinstance(text, str):
+            return False
+        return len(text.strip()) >= min_length
+
+    @staticmethod
+    def validate_topic(topic: str) -> bool:
+        """Validate that a topic is non-empty and reasonable length."""
+        if not topic or not isinstance(topic, str):
+            return False
+        return 2 <= len(topic.strip()) <= 200
+
+import logging
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
